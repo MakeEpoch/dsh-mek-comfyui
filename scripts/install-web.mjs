@@ -86,7 +86,7 @@ const spec = `file:${cachedArchive}`;
 // 3. Back up the profile before touching it.
 const alreadyInstalled = manifest.dependencies?.[plugin.name] === spec;
 let backup = null;
-if (!alreadyInstalled) {
+if (!alreadyInstalled || !manifest.dsh.profile.bundles.includes(plugin.name)) {
   backup = join(profile, '.plugin-manager', `comfyui-backup-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   await mkdir(backup, { recursive: true, mode: 0o700 });
   const saved = [];
@@ -100,20 +100,16 @@ if (!alreadyInstalled) {
   }
   await writeFile(join(backup, 'backup.json'), `${JSON.stringify({ profile, files: saved }, null, 2)}\n`, { mode: 0o600 });
   console.log(`backup: ${backup}`);
+}
 
-  // 4. Install through dsh so the lockfile stays consistent.
-  //
-  // `dsh plugin add` forwards its arguments to pnpm verbatim; it does NOT add
-  // the package to `dsh.profile.bundles`. A dependency alone is not a bundle, so
-  // the plugin would install and never load. The bundle selection is therefore
-  // written here, and step 5 verifies it landed.
+// 4. An installed but unselected bundle only needs selection.
+if (!alreadyInstalled) {
   run(dshBin, [
     'plugin', '--profile', profileName, 'add', '-w', spec, '--ignore-scripts',
     ...(process.argv.includes('--offline') ? ['--offline'] : []),
   ], { stdio: 'inherit' });
-
-  await selectBundle(plugin.name);
 }
+await selectBundle(plugin.name);
 
 /**
  * Append the bundle to `dsh.profile.bundles` when it is not already selected.
@@ -149,6 +145,10 @@ if (!(installed.dsh?.profile?.bundles ?? []).includes(plugin.name)) {
   throw new Error('bundle not selected in the profile; the plugin would not load');
 }
 if (!insideProfile(resolved)) throw new Error(`plugin resolves outside the profile: ${resolved}`);
+const actual = JSON.parse(await readFile(join(resolved, 'package.json'), 'utf8'));
+if (actual.name !== plugin.name || actual.version !== plugin.version || actual.engines?.dsh !== plugin.engines.dsh) {
+  throw new Error('Installed ComfyUI package identity or DSH compatibility range differs from the archive');
+}
 
 const receipt = {
   profile,
