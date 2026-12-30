@@ -5,7 +5,7 @@
 - 插件名：`dsh-mek-comfyui`，目录 `.`
 - Host 入口：`host/index.js`（ESM，Cordis 插件，`export const name/inject/Config/apply`）
 - Client 入口：`client/index.js` → 构建产物 `lib/client.js`（CommonJS + `window.__ModuleLoader__.load({id:'dsh-mek-comfyui',factory})`）
-- dsh 版本：`>=0.2.1-rc.2 <0.4.0-0`
+- dsh 版本：`>=0.2.1-rc.2 <0.4.0-0 || >=0.4.0-rc.2 <0.5.0-0`
 
 ## 1. 数据模型
 
